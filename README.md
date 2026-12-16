@@ -9,15 +9,11 @@
 
 <p align="center">
   <a href="#-dataset-at-a-glance">Overview</a> •
-  <a href="#-annotation-scheme">Annotation</a> •
+  <a href="#️-annotation-scheme">Annotation</a> •
   <a href="#-data-format">Data format</a> •
   <a href="#-benchmark-results">Results</a> •
   <a href="#-citation">Citation</a>
 </p>
-
----
-
-
 
 ---
 
@@ -82,9 +78,9 @@ Hate is defined following Waseem and Hovy (2016): content that expresses or enco
 | **Hate** | hate / non-hate |
 | **Hate explicitness** | explicit / implicit |
 | **Implicit strategy** (multi-label) | cultural/historical reference · sarcasm/figurative language · other indirect |
-| **Target** (multi-label) | Gender (women/men) · Politics (domestic/foreign) · Religion (Islam/other) · Nationality (Iranian/Afghan/Arab/Western/other) · Occupation · Ethnicity · Other |
+| **Target** (multi-label) | Gender (Woman / Man) · Politics (Domestic / Foreign) · Religion (Islam / Other) · Nationality (Iranian / Afghan / Arab / Western / Other) · Occupation · Ethnicity · Other |
 | **Target explicitness** | explicit / implicit |
-| **Rationale spans** | character-level spans kept where ≥ 2 annotators agree |
+| **Rationale spans** | text spans kept where ≥ 2 annotators agree |
 
 ### Inter-annotator agreement (Fleiss' κ)
 
@@ -100,28 +96,55 @@ Disagreements were resolved by majority vote plus guideline-based adjudication. 
 
 ## 📁 Data Format
 
-Each row corresponds to one tweet. All labels are binary (`1` = present, `0` = absent).
+The data is provided as an Excel file with **one sheet per year (2013–2022)**. Each row corresponds to one tweet.
+
+### Hate, strategy and implicitness columns (binary: `1` = present, `0` = absent)
 
 | Column | Description |
 |---|---|
-| `id` | Anonymised tweet ID |
-| `year` | Year of posting (2013–2022) |
 | `text` | Tweet text (user identifiers removed) |
-| `hate` | 1 if hateful |
-| `hate_implicit` | 1 if hate is implicit |
-| `strategy_reference` / `strategy_figurative` / `strategy_other` | Implicit strategy flags |
-| `target_*` | One column per target category (and subcategory) |
-| `target_implicit` | 1 if the target is not directly named |
-| `spans` | Rationale spans as character offsets |
+| `Hate` | 1 if the tweet is hateful |
+| `Implicit` | 1 if the hate is implicit |
+| `Figurative` | Implicit strategy: sarcasm / figurative language |
+| `Reference` | Implicit strategy: cultural / historical reference |
+| `Other` (column F) | Implicit strategy: other indirect |
+| `Implicit Target` | 1 if the target is not directly named |
+| `Span` | Rationale span(s): the text marked as evidence for the hate label |
+
+### Target columns (fine-grained labels)
+
+Target columns are **not binary**. If a tweet does not target a category, the cell is `0`.
+If it does, the cell contains the **fine-grained subcategory** instead of `1`:
+
+| Column | Value when not targeted | Value when targeted |
+|---|:---:|---|
+| `Gender` | `0` | `Woman` or `Man` |
+| `Politics` | `0` | `Domestic` or `Foreign` |
+| `Religion` | `0` | `Islam` or `Other` |
+| `Nationality` | `0` | `Iranian`, `Afghan`, `Arab`, `Western` or `Other` |
+| `Occupation` | `0` | `1` |
+| `Ethnicity` | `0` | `1` |
+| `Other` (column M) | `0` | a short free-text description of the target (e.g. `humanity`) |
+
+A tweet can have more than one target (multi-label), so several target columns may be non-zero in the same row.
+To get a **binary** label for any target category, treat every non-zero value as `1`.
 
 ### Loading
 
 ```python
 import pandas as pd
 
-df = pd.read_csv("data/parshate.csv")
-hate = df[df["hate"] == 1]
-print(f"{len(df)} tweets, {df['hate'].mean():.1%} hate")
+# Read all year sheets into one DataFrame with a "year" column
+sheets = pd.read_excel("Annotated-Rep2-backup.xlsx", sheet_name=None)
+df = pd.concat([d.assign(year=int(y)) for y, d in sheets.items()], ignore_index=True)
+
+print(f"{len(df)} tweets, {df['Hate'].mean():.1%} hate")
+
+# Binary version of a target column
+df["Politics_binary"] = (df["Politics"].astype(str) != "0").astype(int)
+
+# Fine-grained view of a target column
+print(df.loc[df["Politics"].astype(str) != "0", "Politics"].value_counts())
 ```
 
 ## 🧪 Benchmark Results
